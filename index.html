@@ -1,0 +1,1438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#5E6AD2" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>Chitti Pata Manager</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-ice: #F5F7FB;
+      --brand-indigo: #5E6AD2;
+      --brand-indigo-dark: #4B56B8;
+      --navy-dark: #1E2538;
+    }
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #E9EEF6;
+      color: #1E2538;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .app-shell {
+      max-width: 460px;
+      min-height: 100vh;
+      margin: 0 auto;
+      background-color: var(--bg-ice);
+      position: relative;
+      padding-bottom: 92px;
+      box-shadow: 0 20px 50px rgba(30, 37, 56, 0.12);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .card-soft {
+      background: #FFFFFF;
+      border-radius: 22px;
+      box-shadow: 0 6px 22px rgba(30, 37, 56, 0.045);
+    }
+    .nav-floating-btn {
+      background: linear-gradient(135deg, #6B77E5 0%, #5E6AD2 100%);
+      box-shadow: 0 10px 22px rgba(94, 106, 210, 0.42);
+    }
+    .navy-banner {
+      background: linear-gradient(135deg, #1E2538 0%, #2C3654 100%);
+    }
+    .progress-ring-circle {
+      transition: stroke-dashoffset 0.55s ease;
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+    }
+    .sync-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 9999px;
+      font-size: 10px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .sync-status[data-state="syncing"] { background: #fff7ed; color: #c2410c; }
+    .sync-status[data-state="synced"] { background: #ecfdf5; color: #047857; }
+    .sync-status[data-state="offline"],
+    .sync-status[data-state="error"] { background: #fff1f2; color: #be123c; }
+    .sync-status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+  </style>
+</head>
+<body>
+
+<div class="app-shell">
+  <!-- TOP HEADER WITH TIME-BASED GREETING & POSITIVE WISH -->
+  <header class="px-5 pt-5 pb-3 flex items-start justify-between gap-2">
+    <div>
+      <div class="flex items-center gap-2">
+        <p class="text-[11px] font-semibold text-slate-400">Chitti Pata Ledger</p>
+        <span id="syncStatus" class="sync-status" data-state="syncing" role="status" aria-live="polite">
+          <span class="sync-status-dot" aria-hidden="true"></span>
+          <span id="syncStatusText">Syncing</span>
+        </span>
+      </div>
+      <h1 id="greetingTitle" class="text-xl font-extrabold text-[#1E2538] tracking-tight leading-snug">Good Evening, Amma ✨</h1>
+      <p id="greetingWish" class="text-xs font-medium text-slate-600 mt-0.5">All the best for today's collection!</p>
+    </div>
+    <div class="flex items-center gap-2 shrink-0 pt-1">
+      <select id="monthSelector" onchange="changeMonth(this.value)"
+        class="bg-white border border-slate-200 text-xs font-bold text-[#1E2538] rounded-full px-3 py-2 shadow-sm focus:outline-none">
+      </select>
+      <button onclick="loadDashboard()" title="Refresh"
+        class="w-9 h-9 rounded-full bg-white shadow-sm flex items-center justify-center text-slate-600 active:scale-95">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- GROUP 1 - 5 PILL SWITCHER + EDIT GROUP NAME BUTTON -->
+  <div class="px-5 pb-3 flex items-center gap-2">
+    <div id="groupTabs" class="flex-1 flex gap-2 overflow-x-auto no-scrollbar"></div>
+    <button onclick="openEditGroupModal()" title="Rename Active Group"
+      class="w-8 h-8 rounded-full bg-white shadow-sm flex items-center justify-center text-[#5E6AD2] shrink-0 active:scale-95">
+      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
+      </svg>
+    </button>
+  </div>
+
+  <!-- LOADING SPINNER -->
+  <div id="loader" class="px-5 py-16 text-center">
+    <div id="loaderSpinner" class="inline-block w-9 h-9 border-4 border-[#5E6AD2] border-t-transparent rounded-full animate-spin"></div>
+    <p id="loaderMessage" class="text-xs font-semibold text-slate-500 mt-3">Syncing Google Sheets...</p>
+    <button id="loaderRetry" onclick="loadDashboard()"
+      class="hidden mt-3 px-4 py-2 rounded-full bg-[#5E6AD2] text-white text-xs font-bold">
+      Try again
+    </button>
+  </div>
+
+  <!-- MAIN CONTENT VIEWS -->
+  <main id="mainContent" class="hidden px-5 space-y-4">
+
+    <!-- ==================== VIEW 1: HOME ==================== -->
+    <section id="view-home" class="space-y-4">
+      <div class="card-soft p-5 flex items-center justify-between">
+        <div class="relative w-24 h-24 flex items-center justify-center shrink-0">
+          <svg class="w-24 h-24" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="40" stroke="#EEF1FA" stroke-width="10" fill="none"/>
+            <circle id="ringCircle" class="progress-ring-circle" cx="50" cy="50" r="40"
+              stroke="#5E6AD2" stroke-width="10" stroke-linecap="round" fill="none"
+              stroke-dasharray="251.2" stroke-dashoffset="251.2"/>
+          </svg>
+          <span id="ringPercent" class="absolute text-lg font-extrabold text-[#1E2538]">0%</span>
+        </div>
+        <div class="flex-1 pl-4">
+          <div class="flex items-center gap-1.5">
+            <span id="homeGroupBadge" class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-[#5E6AD2]">Group 1 • Month 1</span>
+            <button onclick="openEditGroupModal()" class="text-[11px] font-bold text-slate-500 hover:text-[#5E6AD2]">Edit</button>
+          </div>
+          <h2 class="text-base font-extrabold text-[#1E2538] mt-1">Monthly Collection</h2>
+          <p id="ringSubtext" class="text-xs text-slate-600 mt-0.5">₹0 of ₹1,00,000 target</p>
+          <p id="paidMembersSummary" class="text-[11px] font-semibold text-emerald-600 mt-1">0 of 16 members completed</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div class="card-soft p-4 flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-sm shrink-0">₹</div>
+          <div>
+            <p class="text-[11px] font-medium text-slate-500">Collected</p>
+            <p id="kpiCollected" class="text-base font-extrabold text-[#1E2538]">₹0</p>
+          </div>
+        </div>
+
+        <div class="card-soft p-4 flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold text-sm shrink-0">!</div>
+          <div>
+            <p class="text-[11px] font-medium text-slate-500">Remaining Due</p>
+            <p id="kpiDue" class="text-base font-extrabold text-[#1E2538]">₹0</p>
+          </div>
+        </div>
+
+        <div class="card-soft p-4 flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-indigo-50 text-[#5E6AD2] flex items-center justify-center font-bold text-sm shrink-0">%</div>
+          <div>
+            <p class="text-[11px] font-medium text-slate-500">Bonus / Member</p>
+            <p id="kpiBonus" class="text-base font-extrabold text-[#1E2538]">₹0</p>
+          </div>
+        </div>
+
+        <div class="card-soft p-4 flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold text-sm shrink-0">A</div>
+          <div>
+            <p class="text-[11px] font-medium text-slate-500">Mother Advance</p>
+            <p id="kpiAdvance" class="text-base font-extrabold text-[#1E2538]">₹0</p>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <h3 class="text-sm font-extrabold text-[#1E2538] mb-2.5">Quick Actions</h3>
+        <div class="grid grid-cols-4 gap-2.5">
+          <button onclick="openCollectModal()" class="card-soft p-3 flex flex-col items-center gap-1.5 active:scale-95 transition">
+            <div class="w-10 h-10 rounded-2xl bg-indigo-50 text-[#5E6AD2] flex items-center justify-center text-lg font-bold">+</div>
+            <span class="text-[11px] font-bold text-slate-700">Collect</span>
+          </button>
+
+          <button onclick="openAdvanceModal()" class="card-soft p-3 flex flex-col items-center gap-1.5 active:scale-95 transition">
+            <div class="w-10 h-10 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center text-lg font-bold">₹</div>
+            <span class="text-[11px] font-bold text-slate-700">Advance</span>
+          </button>
+
+          <button onclick="switchTab('auction')" class="card-soft p-3 flex flex-col items-center gap-1.5 active:scale-95 transition">
+            <div class="w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center text-lg font-bold">★</div>
+            <span class="text-[11px] font-bold text-slate-700">Auction</span>
+          </button>
+
+          <button onclick="openAddMemberModal()" class="card-soft p-3 flex flex-col items-center gap-1.5 active:scale-95 transition">
+            <div class="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg font-bold">👤</div>
+            <span class="text-[11px] font-bold text-slate-700">Add Member</span>
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <div class="flex items-center justify-between mb-2.5">
+          <h3 class="text-sm font-extrabold text-[#1E2538]">Recent Daily Entries</h3>
+          <button onclick="switchTab('members')" class="text-xs font-bold text-[#5E6AD2]">All Members →</button>
+        </div>
+        <div id="recentTxnList" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: MEMBERS DIRECTORY ==================== -->
+    <section id="view-members" class="hidden space-y-3.5">
+      <div class="flex items-center justify-between">
+        <h2 id="membersHeaderTitle" class="text-lg font-extrabold text-[#1E2538]">Group Members (16)</h2>
+        <button onclick="openAddMemberModal()" class="text-xs font-bold bg-[#5E6AD2] text-white px-3.5 py-2 rounded-full shadow-sm">
+          + Add Member
+        </button>
+      </div>
+
+      <div class="relative">
+        <input id="memberSearch" type="text" oninput="renderMembersList()" placeholder="Search member name, phone, or slot..."
+          class="w-full bg-white rounded-2xl pl-4 pr-4 py-3 text-xs font-medium text-[#1E2538] shadow-sm border border-slate-100 focus:outline-none focus:border-[#5E6AD2]" />
+      </div>
+
+      <div class="flex gap-2 overflow-x-auto no-scrollbar">
+        <button onclick="setMemberFilter('ALL')" data-filter="ALL" class="filter-pill px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#5E6AD2] text-white">All</button>
+        <button onclick="setMemberFilter('DUE')" data-filter="DUE" class="filter-pill px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600">Due</button>
+        <button onclick="setMemberFilter('PAID')" data-filter="PAID" class="filter-pill px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600">Completed</button>
+      </div>
+
+      <div id="membersListContainer" class="space-y-2.5"></div>
+    </section>
+
+    <!-- ==================== VIEW 3: AUCTION & BONUS + SAVED AUCTIONS ==================== -->
+    <section id="view-auction" class="hidden space-y-4">
+      <div class="navy-banner rounded-3xl p-5 text-white shadow-lg">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-300">Monthly Bidding • ₹1,00,000 Pot</span>
+        <h2 class="text-xl font-extrabold mt-1">Chitti Auction & Bonus</h2>
+        <p class="text-xs text-slate-300 mt-1">Mother's ₹5,000 commission is deducted first; remaining discount divides equally among members.</p>
+      </div>
+
+      <div class="card-soft p-5 space-y-3.5">
+        <div class="flex items-center justify-between">
+          <span id="aucFormTitle" class="text-xs font-extrabold text-[#5E6AD2] uppercase">Month 1 Auction Entry</span>
+          <span id="aucSavedBadge" class="hidden text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Saved ✓</span>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Auction Date</label>
+          <input id="aucDate" type="date" class="w-full bg-[#F5F7FB] rounded-xl px-3.5 py-2.5 text-xs font-bold text-[#1E2538] focus:outline-none" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Winning Member (Paata Winner)</label>
+          <select id="aucWinner" class="w-full bg-[#F5F7FB] rounded-xl px-3.5 py-2.5 text-xs font-bold text-[#1E2538] focus:outline-none"></select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Winning Bid (₹)</label>
+            <input id="aucBidAmount" type="number" oninput="previewAuctionMath()" placeholder="e.g. 80000"
+              class="w-full bg-[#F5F7FB] rounded-xl px-3.5 py-2.5 text-xs font-extrabold text-[#1E2538] focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Mother Comm. (₹)</label>
+            <input id="aucCommAmount" type="number" oninput="previewAuctionMath()" value="5000"
+              class="w-full bg-[#F5F7FB] rounded-xl px-3.5 py-2.5 text-xs font-extrabold text-[#1E2538] focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="bg-indigo-50/80 rounded-2xl p-3.5 space-y-1.5 text-xs">
+          <div class="flex justify-between">
+            <span class="text-slate-600">Total Discount Pool:</span>
+            <span id="prevDiscount" class="font-bold text-[#1E2538]">₹0</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-600">Bonus Distributed:</span>
+            <span id="prevBonusPool" class="font-bold text-[#5E6AD2]">₹0</span>
+          </div>
+          <div class="flex justify-between border-t border-indigo-100 pt-1.5">
+            <span class="font-bold text-[#1E2538]">Per-Member Bonus:</span>
+            <span id="prevPerBonus" class="font-extrabold text-emerald-600">₹0</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="font-bold text-[#1E2538]">Net Payable (₹6,250 Base):</span>
+            <span id="prevNetPayable" class="font-extrabold text-[#1E2538]">₹6,250</span>
+          </div>
+        </div>
+
+        <button id="btnSaveAuction" onclick="submitAuction()" class="w-full py-3.5 rounded-2xl bg-[#5E6AD2] text-white text-xs font-extrabold shadow-md active:scale-98">
+          Save Auction & Apply Bonus
+        </button>
+      </div>
+
+      <div class="space-y-2.5 pt-1">
+        <div class="flex items-center justify-between">
+          <h3 id="savedAuctionsTitle" class="text-sm font-extrabold text-[#1E2538]">Saved Auctions History</h3>
+          <span id="savedAuctionsCount" class="text-[11px] font-bold text-slate-600">0 of 16 months</span>
+        </div>
+        <div id="savedAuctionsList" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: ORGANIZER ADVANCES & SUMMARY ==================== -->
+    <section id="view-advances" class="hidden space-y-4">
+      <div class="navy-banner rounded-3xl p-5 text-white shadow-lg">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-xs text-slate-300">All 5 Groups Combined</p>
+            <h2 class="text-lg font-extrabold mt-0.5">Mother's Ledger</h2>
+          </div>
+          <button onclick="advanceToNextMonth()" class="bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold px-3 py-2 rounded-xl">
+            Next Month →
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 mt-4 pt-4 border-t border-white/10">
+          <div>
+            <p class="text-[11px] text-slate-300">Shortfalls Covered</p>
+            <p id="globalAdvTotal" class="text-lg font-extrabold text-rose-300 mt-0.5">₹0</p>
+          </div>
+          <div>
+            <p class="text-[11px] text-slate-300">Total Commission Earned</p>
+            <p id="globalCommTotal" class="text-lg font-extrabold text-emerald-300 mt-0.5">₹0</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-extrabold text-[#1E2538]">Shortfall Adjustments</h3>
+        <button onclick="openAdvanceModal()" class="text-xs font-bold text-rose-600">+ Cover Shortfall</button>
+      </div>
+
+      <div id="advanceHoldersList" class="space-y-2.5"></div>
+    </section>
+
+  </main>
+
+  <!-- BOTTOM NAVIGATION BAR -->
+  <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[460px] bg-white/95 backdrop-blur-md border-t border-slate-100 px-6 py-2.5 flex items-center justify-between z-30">
+    <button onclick="switchTab('home')" id="nav-home" class="nav-btn flex flex-col items-center gap-1 text-[#5E6AD2]">
+      <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z"/></svg>
+      <span class="text-[10px] font-bold">Home</span>
+    </button>
+
+    <button onclick="switchTab('members')" id="nav-members" class="nav-btn flex flex-col items-center gap-1 text-slate-400">
+      <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path d="M9 6a3 3 0 11-6 0 3 3 0 016 0zM17 6a3 3 0 11-6 0 3 3 0 016 0zM12.93 17c.046-.327.07-.66.07-1a6.97 6.97 0 00-1.5-4.33A5 5 0 0119 16v1h-6.07zM6 11a5 5 0 015 5v1H1v-1a5 5 0 015-5z"/></svg>
+      <span class="text-[10px] font-bold">Members</span>
+    </button>
+
+    <button onclick="openCollectModal()" class="nav-floating-btn -mt-7 w-14 h-14 rounded-full text-white flex items-center justify-center text-2xl font-bold active:scale-95 transition">
+      +
+    </button>
+
+    <button onclick="switchTab('auction')" id="nav-auction" class="nav-btn flex flex-col items-center gap-1 text-slate-400">
+      <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+      <span class="text-[10px] font-bold">Auction</span>
+    </button>
+
+    <button onclick="switchTab('advances')" id="nav-advances" class="nav-btn flex flex-col items-center gap-1 text-slate-400">
+      <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4 4a2 2 0 00-2 2v4a2 2 0 002 2V6h10a2 2 0 00-2-2H4zm2 6a2 2 0 012-2h8a2 2 0 012 2v4a2 2 0 01-2 2H8a2 2 0 01-2-2v-4zm6 4a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd"/></svg>
+      <span class="text-[10px] font-bold">Summary</span>
+    </button>
+  </nav>
+
+  <!-- ==================== MODAL 1: FULL-SCREEN DAILY COLLECTION ==================== -->
+  <div id="collectModal" class="hidden fixed inset-0 bg-[#F5F7FB] z-50 overflow-y-auto">
+    <div class="w-full max-w-[460px] min-h-screen mx-auto bg-white p-6 flex flex-col justify-between shadow-xl">
+      <div class="space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+          <div class="flex items-center gap-3">
+            <button onclick="closeModal('collectModal')" title="Back"
+              class="w-9 h-9 rounded-full bg-[#F5F7FB] text-[#1E2538] flex items-center justify-center font-extrabold text-base active:scale-95">
+              ←
+            </button>
+            <div>
+              <span class="text-[11px] font-bold text-[#5E6AD2] uppercase">Daily Collection Entry</span>
+              <h3 class="text-lg font-extrabold text-[#1E2538]">Record Payment</h3>
+            </div>
+          </div>
+          <button onclick="closeModal('collectModal')" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Date</label>
+            <input id="colDate" type="date" class="w-full bg-[#F5F7FB] rounded-xl px-3 py-3 text-xs font-bold text-[#1E2538]" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Select Member</label>
+            <select id="colMember" onchange="onCollectMemberChange()" class="w-full bg-[#F5F7FB] rounded-xl px-3 py-3 text-xs font-bold text-[#1E2538]"></select>
+          </div>
+        </div>
+
+        <div class="bg-[#F5F7FB] rounded-2xl p-4 flex items-center justify-between text-xs">
+          <span class="text-slate-700 font-bold">Current Month Due</span>
+          <span id="colLiveDue" class="text-base font-extrabold text-[#1E2538]">₹0</span>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-emerald-700 mb-1">Amount Paid (₹)</label>
+          <input id="colChitAmt" type="number" placeholder="Enter amount e.g. 500"
+            class="w-full bg-emerald-50/70 border border-emerald-200 rounded-xl px-3.5 py-3.5 text-lg font-extrabold text-emerald-900 focus:outline-none" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Note (Optional)</label>
+          <input id="colNotes" type="text" placeholder="Cash / UPI / Evening collection"
+            class="w-full bg-[#F5F7FB] rounded-xl px-3.5 py-3 text-xs font-semibold text-[#1E2538]" />
+        </div>
+      </div>
+
+      <button id="btnSaveCollect" onclick="submitSplitCollection()"
+        class="w-full py-4 mt-6 rounded-2xl bg-[#5E6AD2] text-white text-xs font-extrabold shadow-md active:scale-98">
+        Save Collection Entry
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: FULL-SCREEN ORGANIZER ADVANCE ==================== -->
+  <div id="advanceModal" class="hidden fixed inset-0 bg-[#F5F7FB] z-50 overflow-y-auto">
+    <div class="w-full max-w-[460px] min-h-screen mx-auto bg-white p-6 flex flex-col justify-between shadow-xl">
+      <div class="space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+          <div class="flex items-center gap-3">
+            <button onclick="closeModal('advanceModal')" title="Back"
+              class="w-9 h-9 rounded-full bg-[#F5F7FB] text-[#1E2538] flex items-center justify-center font-extrabold text-base active:scale-95">
+              ←
+            </button>
+            <div>
+              <span class="text-[11px] font-bold text-rose-600 uppercase">Mother's Out-of-Pocket Cover</span>
+              <h3 class="text-lg font-extrabold text-[#1E2538]">Adjust via Advance</h3>
+            </div>
+          </div>
+          <button onclick="closeModal('advanceModal')" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Date</label>
+            <input id="advDate" type="date" class="w-full bg-[#F5F7FB] rounded-xl px-3 py-3 text-xs font-bold text-[#1E2538]" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Member</label>
+            <select id="advMember" onchange="onAdvanceMemberChange()" class="w-full bg-[#F5F7FB] rounded-xl px-3 py-3 text-xs font-bold text-[#1E2538]"></select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Shortfall Covered by Mother (₹)</label>
+          <input id="advAmount" type="number" placeholder="1312"
+            class="w-full bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-3.5 text-base font-extrabold text-rose-800 focus:outline-none" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Reason / Note</label>
+          <input id="advNotes" type="text" placeholder="Shortfall adjusted for pot payout"
+            class="w-full bg-[#F5F7FB] rounded-xl px-3.5 py-3 text-xs font-semibold text-[#1E2538]" />
+        </div>
+      </div>
+
+      <button id="btnSaveAdvance" onclick="submitOrganizerAdvance()"
+        class="w-full py-4 mt-6 rounded-2xl bg-[#1E2538] text-white text-xs font-extrabold shadow-md">
+        Record Mother's Advance
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 3: FULL-SCREEN ADD NEW MEMBER ==================== -->
+  <div id="addMemberModal" class="hidden fixed inset-0 bg-[#F5F7FB] z-50 overflow-y-auto">
+    <div class="w-full max-w-[460px] min-h-screen mx-auto bg-white p-6 flex flex-col justify-between shadow-xl">
+      <div class="space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+          <div class="flex items-center gap-3">
+            <button onclick="closeModal('addMemberModal')" title="Back"
+              class="w-9 h-9 rounded-full bg-[#F5F7FB] text-[#1E2538] flex items-center justify-center font-extrabold text-base active:scale-95">
+              ←
+            </button>
+            <div>
+              <span class="text-[11px] font-bold text-[#5E6AD2] uppercase">Group Registration</span>
+              <h3 class="text-lg font-extrabold text-[#1E2538]">Add New Member</h3>
+            </div>
+          </div>
+          <button onclick="closeModal('addMemberModal')" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Assign Group</label>
+          <select id="newMemGroup" class="w-full bg-[#F5F7FB] rounded-xl px-3.5 py-3 text-xs font-bold text-[#1E2538]"></select>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Full Name</label>
+          <input id="newMemName" type="text" placeholder="e.g. Srinivas Garu"
+            class="w-full bg-[#F5F7FB] rounded-xl px-3.5 py-3 text-xs font-bold text-[#1E2538]" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Phone</label>
+            <input id="newMemPhone" type="tel" placeholder="98480XXXXX"
+              class="w-full bg-[#F5F7FB] rounded-xl px-3.5 py-3 text-xs font-bold text-[#1E2538]" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Chitti Amount (₹)</label>
+            <input id="newMemChittiAmt" type="number" value="6250" placeholder="6250"
+              class="w-full bg-indigo-50/70 border border-indigo-200 rounded-xl px-3.5 py-3 text-xs font-extrabold text-[#1E2538] focus:outline-none" />
+          </div>
+        </div>
+      </div>
+
+      <button id="btnSaveMember" onclick="submitNewMember()"
+        class="w-full py-4 mt-6 rounded-2xl bg-[#5E6AD2] text-white text-xs font-extrabold shadow-md">
+        Add Member to Group
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 4: FULL-SCREEN EDIT GROUP NAME ==================== -->
+  <div id="editGroupModal" class="hidden fixed inset-0 bg-[#F5F7FB] z-50 overflow-y-auto">
+    <div class="w-full max-w-[460px] min-h-screen mx-auto bg-white p-6 flex flex-col justify-between shadow-xl">
+      <div class="space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+          <div class="flex items-center gap-3">
+            <button onclick="closeModal('editGroupModal')" title="Back"
+              class="w-9 h-9 rounded-full bg-[#F5F7FB] text-[#1E2538] flex items-center justify-center font-extrabold text-base active:scale-95">
+              ←
+            </button>
+            <div>
+              <span id="editGrpIdLabel" class="text-[11px] font-bold text-[#5E6AD2] uppercase">Group G1</span>
+              <h3 class="text-lg font-extrabold text-[#1E2538]">Edit Group Name</h3>
+            </div>
+          </div>
+          <button onclick="closeModal('editGroupModal')" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Group Name</label>
+          <input id="editGrpNameInput" type="text" placeholder="e.g. Morning Batch"
+            class="w-full bg-[#F5F7FB] rounded-xl px-3.5 py-3.5 text-sm font-bold text-[#1E2538] focus:outline-none" />
+        </div>
+      </div>
+
+      <button id="btnSaveGrpName" onclick="submitEditGroupName()"
+        class="w-full py-4 mt-6 rounded-2xl bg-[#5E6AD2] text-white text-xs font-extrabold shadow-md">
+        Save Group Name
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 5: FULL-SCREEN MEMBER LEDGER PROFILE + CALL ==================== -->
+  <div id="profileModal" class="hidden fixed inset-0 bg-[#F5F7FB] z-50 overflow-y-auto">
+    <div class="w-full max-w-[460px] min-h-screen mx-auto bg-white p-6 space-y-5 shadow-xl">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-4 gap-2">
+        <div class="flex items-center gap-3 min-w-0">
+          <button onclick="closeModal('profileModal')" title="Back"
+            class="w-9 h-9 rounded-full bg-[#F5F7FB] text-[#1E2538] flex items-center justify-center font-extrabold text-base shrink-0 active:scale-95">
+            ←
+          </button>
+          <div class="truncate">
+            <span id="profBadge" class="text-[11px] font-bold text-[#5E6AD2]">Slot #01</span>
+            <h3 id="profName" class="text-lg font-extrabold text-[#1E2538] leading-tight truncate">Member Name</h3>
+            <p id="profPhone" class="text-xs font-semibold text-slate-700 truncate">Phone</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <a id="profCallBtn" href="tel:" title="Call Member"
+            class="px-3.5 py-2 rounded-full bg-emerald-50 text-emerald-700 text-xs font-extrabold flex items-center gap-1 active:scale-95">
+            📞 Call
+          </a>
+          <button id="btnDeleteMember" onclick="confirmDeleteMember()" title="Delete Member"
+            class="px-3.5 py-2 rounded-full bg-rose-50 text-rose-600 text-xs font-extrabold active:scale-95">
+            Delete
+          </button>
+        </div>
+      </div>
+
+      <!-- 3-Card Summary Row: Total Paid | Monthly Chitti | Month Bonus -->
+      <div class="grid grid-cols-3 gap-2.5 text-center">
+        <div class="bg-[#F5F7FB] p-3.5 rounded-2xl">
+          <p class="text-[10px] text-slate-600 font-bold">Total Paid</p>
+          <p id="profTotalPaid" class="text-sm font-extrabold text-emerald-600 mt-1">₹0</p>
+        </div>
+        <div class="bg-[#F5F7FB] p-3.5 rounded-2xl">
+          <p class="text-[10px] text-slate-600 font-bold">Monthly Chitti</p>
+          <p id="profChittiAmt" class="text-sm font-extrabold text-[#5E6AD2] mt-1">₹6,250</p>
+        </div>
+        <div class="bg-indigo-50/90 p-3.5 rounded-2xl border border-indigo-100">
+          <p id="profBonusLabel" class="text-[10px] text-[#5E6AD2] font-bold">Month 1 Bonus</p>
+          <p id="profMonthBonus" class="text-sm font-extrabold text-[#1E2538] mt-1">₹0</p>
+        </div>
+      </div>
+
+      <!-- Month-Wise Bonus & Due Breakdown -->
+      <div>
+        <h4 class="text-xs font-extrabold text-[#1E2538] mb-2">Monthly Bonus & Due Summary</h4>
+        <div id="profMonthlyList" class="space-y-2"></div>
+      </div>
+
+      <!-- Date-Wise Transactions -->
+      <div>
+        <h4 class="text-xs font-extrabold text-[#1E2538] mb-2">Date-Wise Transactions</h4>
+        <div id="profTxnList" class="space-y-2.5"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 6: DELETE MEMBER PASSWORD CHECK ==================== -->
+  <div id="deletePwdModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-5">
+    <div class="bg-white w-full max-w-[380px] rounded-3xl p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="text-[11px] font-bold text-rose-600 uppercase">Security Check</span>
+          <h3 class="text-lg font-extrabold text-[#1E2538]">Delete Member</h3>
+        </div>
+        <button onclick="closeModal('deletePwdModal')" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
+      </div>
+
+      <p id="deleteTargetText" class="text-xs font-semibold text-slate-700">
+        Enter password to remove this member.
+      </p>
+
+      <div>
+        <label class="block text-[11px] font-bold text-slate-600 mb-1">Admin Password</label>
+        <input id="deletePwdInput" type="password" inputmode="numeric" placeholder="Enter 4-digit password"
+          onkeydown="if(event.key==='Enter') executeDeleteMember()"
+          class="w-full bg-rose-50/60 border border-rose-200 rounded-xl px-3.5 py-3 text-sm font-extrabold text-[#1E2538] tracking-widest focus:outline-none focus:border-rose-500" />
+        <p id="deletePwdError" class="hidden text-[11px] font-bold text-rose-600 mt-1.5">Wrong password! Please try again.</p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button onclick="closeModal('deletePwdModal')"
+          class="py-3 rounded-2xl bg-slate-100 text-slate-700 text-xs font-extrabold">
+          Cancel
+        </button>
+        <button id="btnConfirmDel" onclick="executeDeleteMember()"
+          class="py-3 rounded-2xl bg-rose-600 text-white text-xs font-extrabold shadow-md active:scale-98">
+          Confirm Delete
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="hidden fixed top-5 left-1/2 -translate-x-1/2 bg-[#1E2538] text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg z-50"></div>
+</div>
+
+<script>
+  const API_URL = 'https://script.google.com/macros/s/AKfycbzykuzv46-2s5_mXDTpxzifZtLDhA9UEtxDA5giK3sVYmvWs3fn1jf53ZkQEufww3tzHw/exec';
+
+  let STATE = {
+    groupId: 'G1',
+    monthNo: null,
+    data: null,
+    memberFilter: 'ALL',
+    activeProfileMember: null
+  };
+
+  let PENDING_DELETE = { memberId: null, memberName: '', fromModal: false };
+  let pendingSyncRequests = 0;
+  let syncCycleFailed = false;
+  let lastSyncedAt = null;
+
+  const todayISO = () => new Date().toISOString().split('T')[0];
+
+  function updateSyncStatus(state) {
+    const status = document.getElementById('syncStatus');
+    const text = document.getElementById('syncStatusText');
+    if (!status || !text) return;
+
+    const labels = {
+      syncing: 'Syncing',
+      synced: 'Synced',
+      offline: 'Offline',
+      error: 'Sync error'
+    };
+    status.dataset.state = state;
+    status.setAttribute('aria-label', labels[state]);
+    text.textContent = labels[state];
+    status.title = lastSyncedAt
+      ? `Last successful sync: ${lastSyncedAt.toLocaleTimeString()}`
+      : labels[state];
+  }
+
+  function beginSyncRequest() {
+    if (pendingSyncRequests === 0) syncCycleFailed = false;
+    pendingSyncRequests++;
+    updateSyncStatus(navigator.onLine ? 'syncing' : 'offline');
+  }
+
+  function finishSyncRequest(success) {
+    pendingSyncRequests = Math.max(0, pendingSyncRequests - 1);
+    if (!success) syncCycleFailed = true;
+
+    if (!navigator.onLine) {
+      updateSyncStatus('offline');
+    } else if (pendingSyncRequests > 0) {
+      updateSyncStatus('syncing');
+    } else if (syncCycleFailed) {
+      updateSyncStatus('error');
+    } else {
+      lastSyncedAt = new Date();
+      updateSyncStatus('synced');
+    }
+  }
+
+  async function trackSyncRequest(request) {
+    beginSyncRequest();
+    try {
+      const result = await request();
+      finishSyncRequest(true);
+      return result;
+    } catch (error) {
+      finishSyncRequest(false);
+      throw error;
+    }
+  }
+
+  /* ==================== NETLIFY <-> APPS SCRIPT FETCH BRIDGE ==================== */
+  async function apiGet(params) {
+    return trackSyncRequest(async () => {
+      const url = new URL(API_URL);
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== null && v !== undefined) url.searchParams.set(k, v);
+      });
+      const res = await fetch(url.toString());
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+      return data;
+    });
+  }
+
+  async function apiPost(action, payload) {
+    return trackSyncRequest(async () => {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action, payload })
+      });
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+      return data;
+    });
+  }
+
+  window.addEventListener('offline', () => updateSyncStatus('offline'));
+  window.addEventListener('online', () => loadDashboard());
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
+
+  function updateGreeting() {
+    const hr = new Date().getHours();
+    let title = 'Good Morning, Amma ☀️';
+    let wish = 'Have a wonderful and blessed day!';
+
+    if (hr >= 12 && hr < 16) {
+      title = 'Good Afternoon, Amma 🌤️';
+      wish = 'Wishing you smooth collections today!';
+    } else if (hr >= 16) {
+      title = 'Good Evening, Amma ✨';
+      wish = "All the best for today's collection!";
+    }
+
+    document.getElementById('greetingTitle').textContent = title;
+    document.getElementById('greetingWish').textContent = wish;
+  }
+
+  window.onload = () => {
+    updateGreeting();
+    const mSel = document.getElementById('monthSelector');
+    for (let m = 1; m <= 16; m++) {
+      const opt = document.createElement('option');
+      opt.value = m;
+      opt.textContent = `Month ${m}`;
+      mSel.appendChild(opt);
+    }
+    loadDashboard();
+  };
+
+  function loadDashboard() {
+    updateGreeting();
+    const loader = document.getElementById('loader');
+    document.getElementById('loaderSpinner').classList.remove('hidden');
+    document.getElementById('loaderMessage').textContent = 'Syncing Google Sheets...';
+    document.getElementById('loaderRetry').classList.add('hidden');
+    loader.classList.remove('hidden');
+    document.getElementById('mainContent').classList.add('hidden');
+
+    apiGet({ action: 'getDashboardData', groupId: STATE.groupId, monthNo: STATE.monthNo })
+      .then(res => {
+        if (!res.initialized) {
+          document.getElementById('loaderSpinner').classList.add('hidden');
+          document.getElementById('loaderMessage').textContent = 'Google Sheets need setup before syncing.';
+          showToast('Run setupChittiSheets() in Apps Script first!');
+          return;
+        }
+        STATE.data = res;
+        STATE.groupId = res.activeGroup.Group_ID;
+        STATE.monthNo = res.activeMonth;
+        document.getElementById('monthSelector').value = STATE.monthNo;
+
+        renderGroupTabs();
+        renderHome();
+        renderMembersList();
+        renderAuctionForm();
+        renderAdvancesView();
+
+        document.getElementById('loader').classList.add('hidden');
+        document.getElementById('mainContent').classList.remove('hidden');
+      })
+      .catch(err => {
+        if (STATE.data) {
+          loader.classList.add('hidden');
+          document.getElementById('mainContent').classList.remove('hidden');
+        } else {
+          document.getElementById('loaderSpinner').classList.add('hidden');
+          document.getElementById('loaderMessage').textContent = navigator.onLine
+            ? 'Could not sync Google Sheets. Check your connection and try again.'
+            : 'You are offline. Reconnect and try again.';
+          document.getElementById('loaderRetry').classList.remove('hidden');
+        }
+        showToast('Error: ' + err.message);
+      });
+  }
+
+  function switchGroup(gid) {
+    STATE.groupId = gid;
+    STATE.monthNo = null;
+    loadDashboard();
+  }
+
+  function changeMonth(m) {
+    STATE.monthNo = Number(m);
+    loadDashboard();
+  }
+
+  function switchTab(tab) {
+    ['home', 'members', 'auction', 'advances'].forEach(t => {
+      document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+      const navBtn = document.getElementById('nav-' + t);
+      navBtn.classList.toggle('text-[#5E6AD2]', t === tab);
+      navBtn.classList.toggle('text-slate-400', t !== tab);
+    });
+  }
+
+  function renderGroupTabs() {
+    const container = document.getElementById('groupTabs');
+    container.innerHTML = STATE.data.groups.map(g => {
+      const active = g.Group_ID === STATE.groupId;
+      return `<button onclick="switchGroup('${g.Group_ID}')"
+        class="px-4 py-2 rounded-full text-xs font-extrabold whitespace-nowrap transition ${
+          active ? 'bg-[#5E6AD2] text-white shadow-sm' : 'bg-white text-slate-600'
+        }">${g.Group_ID} • ${g.Group_Name}</button>`;
+    }).join('');
+  }
+
+  function renderHome() {
+    const { kpis, activeGroup, activeMonth, transactions } = STATE.data;
+    const target = kpis.netTarget || 100000;
+    const pct = Math.min(100, Math.round((kpis.collected / target) * 100));
+
+    const offset = 251.2 - (251.2 * pct) / 100;
+    document.getElementById('ringCircle').style.strokeDashoffset = offset;
+    document.getElementById('ringPercent').textContent = pct + '%';
+
+    document.getElementById('homeGroupBadge').textContent = `${activeGroup.Group_Name} • Month ${activeMonth} of 16`;
+    document.getElementById('ringSubtext').textContent = `₹${fmt(kpis.collected)} of ₹${fmt(target)} net target`;
+    document.getElementById('paidMembersSummary').textContent = `${kpis.paidCount} of ${kpis.memberCount} members completed`;
+
+    document.getElementById('kpiCollected').textContent = '₹' + fmt(kpis.collected);
+    document.getElementById('kpiDue').textContent = '₹' + fmt(kpis.remainingDue);
+    document.getElementById('kpiBonus').textContent = '₹' + fmt(kpis.perMemberBonus);
+    document.getElementById('kpiAdvance').textContent = '₹' + fmt(kpis.orgAdvanceMonth);
+
+    const txnContainer = document.getElementById('recentTxnList');
+    if (!transactions.length) {
+      txnContainer.innerHTML = `<div class="card-soft p-5 text-center text-xs text-slate-500">No entries recorded yet for ${activeGroup.Group_Name}. Tap + to log today's collection.</div>`;
+      return;
+    }
+
+    txnContainer.innerHTML = transactions.slice(0, 8).map(t => {
+      const badgeMap = {
+        'Chit_Collection': { label: 'Paid', cls: 'bg-emerald-50 text-emerald-700' },
+        'Organizer_Advance': { label: 'Mother Adv', cls: 'bg-rose-50 text-rose-700' }
+      };
+      const b = badgeMap[t.Txn_Type] || { label: t.Txn_Type, cls: 'bg-slate-100 text-slate-700' };
+      return `
+        <div onclick="openMemberProfile('${t.Member_ID}')" class="card-soft p-3.5 flex items-center justify-between cursor-pointer active:scale-99">
+          <div>
+            <p class="text-xs font-extrabold text-[#1E2538]">${t.Member_Name}</p>
+            <p class="text-[11px] font-semibold text-slate-700">${t.Date} • Month ${t.Month_No}</p>
+          </div>
+          <div class="text-right">
+            <p class="text-xs font-extrabold text-[#1E2538]">₹${fmt(t.Amount)}</p>
+            <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full ${b.cls}">${b.label}</span>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function setMemberFilter(f) {
+    STATE.memberFilter = f;
+    document.querySelectorAll('.filter-pill').forEach(btn => {
+      const active = btn.dataset.filter === f;
+      btn.classList.toggle('bg-[#5E6AD2]', active);
+      btn.classList.toggle('text-white', active);
+      btn.classList.toggle('bg-white', !active);
+      btn.classList.toggle('text-slate-600', !active);
+    });
+    renderMembersList();
+  }
+
+  function cleanPhone(phone) {
+    return String(phone || '').replace(/[^0-9+]/g, '');
+  }
+
+  function renderMembersList() {
+    document.getElementById('membersHeaderTitle').textContent = `${STATE.data.activeGroup.Group_Name} (${STATE.data.members.length})`;
+    const q = (document.getElementById('memberSearch').value || '').toLowerCase();
+    let list = STATE.data.members.filter(m =>
+      m.Member_Name.toLowerCase().includes(q) ||
+      String(m.Slot_No).includes(q) ||
+      String(m.Phone || '').includes(q)
+    );
+
+    if (STATE.memberFilter === 'DUE') list = list.filter(m => Math.floor(Number(m.Balance_Due)) > 0);
+    if (STATE.memberFilter === 'PAID') list = list.filter(m => Math.floor(Number(m.Balance_Due)) <= 0);
+
+    const container = document.getElementById('membersListContainer');
+    if (!list.length) {
+      container.innerHTML = `<div class="card-soft p-5 text-center text-xs text-slate-500">No members found.</div>`;
+      return;
+    }
+
+    container.innerHTML = list.map(m => {
+      const paid = Math.round(Number(m.Member_Paid || 0) + Number(m.Org_Advance_Given || 0));
+      const net = Math.floor(Number(m.Net_Payable || 6250));
+      const due = Math.max(0, Math.floor(Number(m.Balance_Due || 0)));
+      const pct = net > 0 ? Math.min(100, Math.round((paid / net) * 100)) : 100;
+      const telNum = cleanPhone(m.Phone);
+
+      let statusBadge = `<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700">Due ₹${fmt(due)}</span>`;
+      if (due <= 0) {
+        if (m.Status === 'Advance_Adjusted') {
+          statusBadge = `<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700">Adv Adjusted</span>`;
+        } else {
+          statusBadge = `<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Completed</span>`;
+        }
+      }
+
+      const callBtn = telNum
+        ? `<a href="tel:${telNum}" onclick="event.stopPropagation()" title="Call ${m.Member_Name}"
+             class="w-7 h-7 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center text-xs font-bold hover:bg-emerald-100">
+             📞
+           </a>`
+        : '';
+
+      return `
+        <div onclick="openMemberProfile('${m.Member_ID}')" class="card-soft p-4 space-y-2.5 cursor-pointer active:scale-99">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-8 h-8 rounded-xl bg-indigo-50 text-[#5E6AD2] font-extrabold text-xs flex items-center justify-center shrink-0">
+                ${String(m.Slot_No).padStart(2, '0')}
+              </div>
+              <div class="truncate">
+                <p class="text-xs font-extrabold text-[#1E2538] truncate">${m.Member_Name}</p>
+                <p class="text-[10px] font-semibold text-slate-600 truncate">Paid ₹${fmt(m.Member_Paid)} / ₹${fmt(net)} (Chitti ₹${fmt(m.Base_Due)})</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${statusBadge}
+              ${callBtn}
+              <button onclick="event.stopPropagation(); quickDeleteMember('${m.Member_ID}', '${m.Member_Name.replace(/'/g, "\\'")}')" title="Delete Member"
+                class="w-7 h-7 rounded-full bg-rose-50 text-rose-500 flex items-center justify-center text-xs font-bold hover:bg-rose-100">
+                🗑
+              </button>
+            </div>
+          </div>
+          <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+            <div class="h-full bg-[#5E6AD2] rounded-full" style="width:${pct}%"></div>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function renderAuctionForm() {
+    document.getElementById('aucFormTitle').textContent = `${STATE.data.activeGroup.Group_Name} • Month ${STATE.monthNo} Auction`;
+    document.getElementById('aucDate').value = todayISO();
+
+    const sel = document.getElementById('aucWinner');
+    sel.innerHTML = STATE.data.members.map(m =>
+      `<option value="${m.Member_ID}">#${m.Slot_No} - ${m.Member_Name} ${m.Prized_Month ? '(Won ' + m.Prized_Month + ')' : ''}</option>`
+    ).join('');
+
+    const savedBadge = document.getElementById('aucSavedBadge');
+    if (STATE.data.auction) {
+      savedBadge.classList.remove('hidden');
+      document.getElementById('aucDate').value = STATE.data.auction.Auction_Date || todayISO();
+      document.getElementById('aucWinner').value = STATE.data.auction.Winner_ID;
+      document.getElementById('aucBidAmount').value = STATE.data.auction.Bid_Amount;
+      document.getElementById('aucCommAmount').value = STATE.data.auction.Organizer_Comm;
+      previewAuctionMath();
+    } else {
+      savedBadge.classList.add('hidden');
+      document.getElementById('aucBidAmount').value = '';
+      document.getElementById('aucCommAmount').value = '5000';
+      document.getElementById('prevDiscount').textContent = '₹0';
+      document.getElementById('prevBonusPool').textContent = '₹0';
+      document.getElementById('prevPerBonus').textContent = '₹0';
+      document.getElementById('prevNetPayable').textContent = '₹6,250';
+    }
+
+    renderSavedAuctionsHistory();
+  }
+
+  function renderSavedAuctionsHistory() {
+    const auctions = STATE.data.groupAuctions || [];
+    document.getElementById('savedAuctionsTitle').textContent = `Saved Auctions (${STATE.data.activeGroup.Group_Name})`;
+    document.getElementById('savedAuctionsCount').textContent = `${auctions.length} of 16 months`;
+
+    const container = document.getElementById('savedAuctionsList');
+    if (!auctions.length) {
+      container.innerHTML = `<div class="card-soft p-5 text-center text-xs text-slate-500">No auctions saved yet for ${STATE.data.activeGroup.Group_Name}.</div>`;
+      return;
+    }
+
+    container.innerHTML = auctions.map(a => {
+      const isCurrent = Number(a.Month_No) === Number(STATE.monthNo);
+      return `
+        <div onclick="changeMonth(${a.Month_No})" class="card-soft p-4 space-y-2 cursor-pointer border ${isCurrent ? 'border-[#5E6AD2]' : 'border-transparent'} active:scale-99">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-1 rounded-xl bg-indigo-50 text-[#5E6AD2] text-[11px] font-extrabold">Month ${a.Month_No}</span>
+              <div>
+                <p class="text-xs font-extrabold text-[#1E2538]">${a.Winner_Name}</p>
+                <p class="text-[11px] font-semibold text-slate-700">${a.Auction_Date}</p>
+              </div>
+            </div>
+            <div class="text-right">
+              <p class="text-xs font-extrabold text-[#1E2538]">Bid ₹${fmt(a.Bid_Amount)}</p>
+              <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Bonus ₹${fmt(a.Per_Member_Bonus)}/each</span>
+            </div>
+          </div>
+          <div class="flex justify-between text-[11px] font-semibold text-slate-700 pt-1.5 border-t border-slate-100">
+            <span>Mother Comm: ₹${fmt(a.Organizer_Comm)}</span>
+            <span>Total Bonus Pool: ₹${fmt(a.Total_Bonus_Pool)}</span>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function previewAuctionMath() {
+    const bid = Number(document.getElementById('aucBidAmount').value || 0);
+    const comm = Number(document.getElementById('aucCommAmount').value || 5000);
+    if (bid <= 0 || bid > 100000) return;
+
+    const count = STATE.data.members.length || 16;
+    const discount = 100000 - bid;
+    const bonusPool = Math.max(0, discount - comm);
+    const perMember = Math.round(bonusPool / count);
+    const netPayable = Math.max(0, 6250 - perMember);
+
+    document.getElementById('prevDiscount').textContent = '₹' + fmt(discount);
+    document.getElementById('prevBonusPool').textContent = '₹' + fmt(bonusPool);
+    document.getElementById('prevPerBonus').textContent = '₹' + fmt(perMember);
+    document.getElementById('prevNetPayable').textContent = '₹' + fmt(netPayable);
+  }
+
+  function renderAdvancesView() {
+    const { kpis, members } = STATE.data;
+    document.getElementById('globalAdvTotal').textContent = '₹' + fmt(kpis.globalPendingAdvance);
+    document.getElementById('globalCommTotal').textContent = '₹' + fmt(kpis.globalCommissionEarned);
+
+    const holders = members.filter(m => Number(m.Pending_Advance) > 0);
+    const box = document.getElementById('advanceHoldersList');
+    if (!holders.length) {
+      box.innerHTML = `<div class="card-soft p-5 text-center text-xs text-slate-500">No shortfall adjustments in ${STATE.data.activeGroup.Group_Name}.</div>`;
+      return;
+    }
+
+    box.innerHTML = holders.map(m => `
+      <div onclick="openMemberProfile('${m.Member_ID}')" class="card-soft p-4 flex items-center justify-between cursor-pointer">
+        <div>
+          <p class="text-xs font-extrabold text-[#1E2538]">${m.Member_Name}</p>
+          <p class="text-[11px] text-rose-600 font-bold">Adjusted Amount: ₹${fmt(m.Pending_Advance)}</p>
+        </div>
+        <span class="text-xs font-bold text-slate-600">View →</span>
+      </div>
+    `).join('');
+  }
+
+  /* ==================== MODAL & ACTION HANDLERS ==================== */
+
+  function openEditGroupModal() {
+    const grp = STATE.data.activeGroup;
+    document.getElementById('editGrpIdLabel').textContent = `Group ID: ${grp.Group_ID}`;
+    document.getElementById('editGrpNameInput').value = grp.Group_Name;
+    document.getElementById('editGroupModal').classList.remove('hidden');
+  }
+
+  function submitEditGroupName() {
+    const newName = document.getElementById('editGrpNameInput').value;
+    const btn = document.getElementById('btnSaveGrpName');
+    btn.disabled = true;
+    btn.textContent = 'Saving...';
+
+    apiPost('updateGroupName', { groupId: STATE.groupId, newName })
+      .then(res => {
+        btn.disabled = false;
+        btn.textContent = 'Save Group Name';
+        closeModal('editGroupModal');
+        showToast(res.message);
+        loadDashboard();
+      })
+      .catch(err => {
+        btn.disabled = false;
+        btn.textContent = 'Save Group Name';
+        showToast(err.message);
+      });
+  }
+
+  function openCollectModal(preselectMemberId) {
+    document.getElementById('colDate').value = todayISO();
+    const sel = document.getElementById('colMember');
+    sel.innerHTML = STATE.data.members.map(m =>
+      `<option value="${m.Member_ID}">#${m.Slot_No} ${m.Member_Name}</option>`
+    ).join('');
+    if (preselectMemberId) sel.value = preselectMemberId;
+    document.getElementById('colChitAmt').value = '';
+    document.getElementById('colNotes').value = '';
+    onCollectMemberChange();
+    document.getElementById('collectModal').classList.remove('hidden');
+  }
+
+  function onCollectMemberChange() {
+    const mid = document.getElementById('colMember').value;
+    const m = STATE.data.members.find(x => x.Member_ID === mid);
+    if (!m) return;
+    document.getElementById('colLiveDue').textContent = '₹' + fmt(m.Balance_Due);
+  }
+
+  function submitSplitCollection() {
+    const payload = {
+      groupId: STATE.groupId,
+      monthNo: STATE.monthNo,
+      date: document.getElementById('colDate').value,
+      memberId: document.getElementById('colMember').value,
+      chitAmount: Number(document.getElementById('colChitAmt').value || 0),
+      recoveryAmount: 0,
+      notes: document.getElementById('colNotes').value
+    };
+
+    const btn = document.getElementById('btnSaveCollect');
+    btn.disabled = true;
+    btn.textContent = 'Saving...';
+
+    apiPost('recordSplitCollection', payload)
+      .then(res => {
+        btn.disabled = false;
+        btn.textContent = 'Save Collection Entry';
+        closeModal('collectModal');
+        showToast(res.message);
+        loadDashboard();
+      })
+      .catch(err => {
+        btn.disabled = false;
+        btn.textContent = 'Save Collection Entry';
+        showToast(err.message);
+      });
+  }
+
+  function openAdvanceModal() {
+    document.getElementById('advDate').value = todayISO();
+    const sel = document.getElementById('advMember');
+    sel.innerHTML = STATE.data.members.map(m =>
+      `<option value="${m.Member_ID}">#${m.Slot_No} ${m.Member_Name} (Due ₹${fmt(m.Balance_Due)})</option>`
+    ).join('');
+    onAdvanceMemberChange();
+    document.getElementById('advanceModal').classList.remove('hidden');
+  }
+
+  function onAdvanceMemberChange() {
+    const mid = document.getElementById('advMember').value;
+    const m = STATE.data.members.find(x => x.Member_ID === mid);
+    if (m) document.getElementById('advAmount').value = Math.floor(Number(m.Balance_Due || 0));
+  }
+
+  function submitOrganizerAdvance() {
+    const payload = {
+      groupId: STATE.groupId,
+      monthNo: STATE.monthNo,
+      date: document.getElementById('advDate').value,
+      memberId: document.getElementById('advMember').value,
+      amount: Number(document.getElementById('advAmount').value || 0),
+      notes: document.getElementById('advNotes').value
+    };
+
+    const btn = document.getElementById('btnSaveAdvance');
+    btn.disabled = true;
+    btn.textContent = 'Saving...';
+
+    apiPost('recordOrganizerAdvance', payload)
+      .then(res => {
+        btn.disabled = false;
+        btn.textContent = "Record Mother's Advance";
+        closeModal('advanceModal');
+        showToast(res.message);
+        loadDashboard();
+      })
+      .catch(err => {
+        btn.disabled = false;
+        btn.textContent = "Record Mother's Advance";
+        showToast(err.message);
+      });
+  }
+
+  function submitAuction() {
+    const payload = {
+      groupId: STATE.groupId,
+      monthNo: STATE.monthNo,
+      date: document.getElementById('aucDate').value,
+      winnerId: document.getElementById('aucWinner').value,
+      bidAmount: Number(document.getElementById('aucBidAmount').value || 0),
+      commAmount: Number(document.getElementById('aucCommAmount').value || 5000)
+    };
+
+    const btn = document.getElementById('btnSaveAuction');
+    btn.disabled = true;
+    btn.textContent = 'Saving Auction...';
+
+    apiPost('saveMonthlyAuction', payload)
+      .then(res => {
+        btn.disabled = false;
+        btn.textContent = 'Save Auction & Apply Bonus';
+        showToast(res.message);
+        loadDashboard();
+      })
+      .catch(err => {
+        btn.disabled = false;
+        btn.textContent = 'Save Auction & Apply Bonus';
+        showToast(err.message);
+      });
+  }
+
+  function openAddMemberModal() {
+    const sel = document.getElementById('newMemGroup');
+    sel.innerHTML = STATE.data.groups.map(g =>
+      `<option value="${g.Group_ID}" ${g.Group_ID === STATE.groupId ? 'selected' : ''}>${g.Group_ID} - ${g.Group_Name}</option>`
+    ).join('');
+    document.getElementById('newMemName').value = '';
+    document.getElementById('newMemPhone').value = '';
+    document.getElementById('newMemChittiAmt').value = '6250';
+    document.getElementById('addMemberModal').classList.remove('hidden');
+  }
+
+  function submitNewMember() {
+    const payload = {
+      groupId: document.getElementById('newMemGroup').value,
+      name: document.getElementById('newMemName').value,
+      phone: document.getElementById('newMemPhone').value,
+      chittiAmount: Number(document.getElementById('newMemChittiAmt').value || 6250)
+    };
+
+    const btn = document.getElementById('btnSaveMember');
+    btn.disabled = true;
+    btn.textContent = 'Adding...';
+
+    apiPost('addMember', payload)
+      .then(res => {
+        btn.disabled = false;
+        btn.textContent = 'Add Member to Group';
+        closeModal('addMemberModal');
+        showToast(res.message);
+        loadDashboard();
+      })
+      .catch(err => {
+        btn.disabled = false;
+        btn.textContent = 'Add Member to Group';
+        showToast(err.message);
+      });
+  }
+
+  function openMemberProfile(memberId) {
+    apiGet({ action: 'getMemberProfile', memberId })
+      .then(res => {
+        const m = res.member;
+        STATE.activeProfileMember = m;
+        const monthlyAmt = Number(m.Monthly_Amount) > 0 ? Math.round(Number(m.Monthly_Amount)) : 6250;
+        const ledgers = res.monthlyLedgers || [];
+        const telNum = cleanPhone(m.Phone);
+
+        const currentMonthLedger = ledgers.find(l => Number(l.Month_No) === Number(STATE.monthNo));
+        const thisMonthBonus = currentMonthLedger
+          ? Math.round(Number(currentMonthLedger.Bonus_Credit || 0))
+          : Math.round(Number(STATE.data?.kpis?.perMemberBonus || 0));
+
+        document.getElementById('profBadge').textContent = `${m.Group_ID} • Slot #${m.Slot_No}`;
+        document.getElementById('profName').textContent = m.Name;
+        document.getElementById('profPhone').textContent = `${m.Phone || 'No phone'} • Chitti ₹${fmt(monthlyAmt)}/mo`;
+        document.getElementById('profTotalPaid').textContent = '₹' + fmt(m.Total_Paid);
+        document.getElementById('profChittiAmt').textContent = '₹' + fmt(monthlyAmt);
+        document.getElementById('profBonusLabel').textContent = `Month ${STATE.monthNo} Bonus`;
+        document.getElementById('profMonthBonus').textContent = '₹' + fmt(thisMonthBonus);
+
+        const callBtn = document.getElementById('profCallBtn');
+        if (telNum) {
+          callBtn.href = `tel:${telNum}`;
+          callBtn.classList.remove('hidden');
+        } else {
+          callBtn.classList.add('hidden');
+        }
+
+        const mList = document.getElementById('profMonthlyList');
+        mList.innerHTML = ledgers.length
+          ? ledgers.map(l => {
+              const due = Math.max(0, Math.floor(Number(l.Balance_Due || 0)));
+              return `
+                <div class="bg-[#F5F7FB] rounded-xl p-3 flex justify-between items-center text-xs">
+                  <div>
+                    <p class="font-extrabold text-[#1E2538]">Month ${l.Month_No} <span class="text-[#5E6AD2] font-bold">• Bonus +₹${fmt(l.Bonus_Credit)}</span></p>
+                    <p class="text-[11px] font-semibold text-slate-700 mt-0.5">Net Payable: ₹${fmt(l.Net_Payable)} • Paid: ₹${fmt(l.Member_Paid)}</p>
+                  </div>
+                  <span class="font-extrabold ${due <= 0 ? 'text-emerald-600' : 'text-amber-700'}">
+                    ${due <= 0 ? 'Completed' : 'Due ₹' + fmt(due)}
+                  </span>
+                </div>`;
+            }).join('')
+          : `<p class="text-xs text-slate-600 text-center py-2">No monthly records yet.</p>`;
+
+        const list = document.getElementById('profTxnList');
+        list.innerHTML = res.transactions.length
+          ? res.transactions.map(t => `
+              <div class="bg-[#F5F7FB] rounded-xl p-3.5 flex justify-between items-center text-xs border border-slate-200/70">
+                <div>
+                  <p class="font-extrabold text-[#1E2538]">${t.Txn_Type.replace('_', ' ')}</p>
+                  <p class="text-[11px] font-semibold text-[#1E2538] mt-0.5">${t.Date} • Month ${t.Month_No} ${t.Notes ? '• ' + t.Notes : ''}</p>
+                </div>
+                <span class="text-sm font-extrabold text-[#1E2538]">₹${fmt(t.Amount)}</span>
+              </div>`).join('')
+          : `<p class="text-xs text-slate-600 text-center py-4">No transactions recorded yet.</p>`;
+
+        document.getElementById('profileModal').classList.remove('hidden');
+      })
+      .catch(err => showToast(err.message));
+  }
+
+  function confirmDeleteMember() {
+    const m = STATE.activeProfileMember;
+    if (!m) return;
+    quickDeleteMember(m.Member_ID, m.Name, true);
+  }
+
+  function quickDeleteMember(memberId, memberName, fromModal) {
+    PENDING_DELETE = { memberId, memberName, fromModal: Boolean(fromModal) };
+    document.getElementById('deleteTargetText').textContent = `Enter password to permanently delete "${memberName}" from this group.`;
+    document.getElementById('deletePwdInput').value = '';
+    document.getElementById('deletePwdError').classList.add('hidden');
+    document.getElementById('deletePwdModal').classList.remove('hidden');
+    setTimeout(() => document.getElementById('deletePwdInput').focus(), 100);
+  }
+
+  function executeDeleteMember() {
+    const pwd = document.getElementById('deletePwdInput').value.trim();
+    const errEl = document.getElementById('deletePwdError');
+
+    if (pwd !== '2016') {
+      errEl.textContent = 'Wrong password! Please enter the correct password.';
+      errEl.classList.remove('hidden');
+      document.getElementById('deletePwdInput').value = '';
+      document.getElementById('deletePwdInput').focus();
+      return;
+    }
+
+    errEl.classList.add('hidden');
+    const btn = document.getElementById('btnConfirmDel');
+    btn.disabled = true;
+    btn.textContent = 'Deleting...';
+
+    apiPost('deleteMember', { memberId: PENDING_DELETE.memberId, password: pwd })
+      .then(res => {
+        btn.disabled = false;
+        btn.textContent = 'Confirm Delete';
+        closeModal('deletePwdModal');
+        if (PENDING_DELETE.fromModal) closeModal('profileModal');
+        showToast(res.message);
+        loadDashboard();
+      })
+      .catch(err => {
+        btn.disabled = false;
+        btn.textContent = 'Confirm Delete';
+        errEl.textContent = err.message;
+        errEl.classList.remove('hidden');
+      });
+  }
+
+  function advanceToNextMonth() {
+    if (!confirm(`Move ${STATE.data.activeGroup.Group_Name} to the next month?`)) return;
+    apiPost('advanceGroupMonth', { groupId: STATE.groupId })
+      .then(res => {
+        showToast(res.message);
+        STATE.monthNo = res.nextMonth;
+        loadDashboard();
+      })
+      .catch(err => showToast(err.message));
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).classList.add('hidden');
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.remove('hidden');
+    setTimeout(() => t.classList.add('hidden'), 3200);
+  }
+
+  function fmt(num) {
+    return Math.floor(Number(num || 0)).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+  }
+</script>
+</body>
+</html>
